@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertChain · Registri Sertifikat On-chain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0f1233;--panel:#171c4a;--panel2:#1e2560;--line:#323b87;--text:#eceeff;--mute:#9aa3dc;--violet:#8e7dff;--ok:#5cf2c8;--bad:#ff7a93;--warn:#ffd36e;
+--sans:'Sora',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#2a2f7a 0,transparent 60%),var(--ink);color:var(--text);font:15px/1.6 var(--sans);min-height:100vh}
+a{color:var(--violet)}
+header{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:16px clamp(16px,4vw,48px);border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;font-size:18px}
+.brand i{width:26px;height:26px;border:2px solid var(--violet);border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:13px;color:var(--ok)}
+.chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{font:12px var(--mono);padding:5px 10px;border:1px solid var(--line);border-radius:99px;color:var(--mute);background:var(--panel)}
+.chip b{color:var(--ok);font-weight:600}
+button{font:600 14px var(--sans);cursor:pointer;border:0;border-radius:10px;padding:10px 16px;background:var(--violet);color:#0b0d2a}
+button:hover{filter:brightness(1.1)}button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+button.danger{background:var(--bad)}button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+main{max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,44px) clamp(16px,4vw,32px) 80px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+.sub{color:var(--mute);max-width:60ch;margin:0 0 28px}
+nav{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+nav button{background:var(--panel);color:var(--mute);border:1px solid var(--line)}
+nav button[aria-selected=true]{background:var(--panel2);color:var(--text);border-color:var(--violet)}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:20px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+.card h2{margin:0 0 4px;font-size:18px}.card p.h{color:var(--mute);margin:0 0 16px;font-size:13px}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 5px}
+input,textarea{width:100%;background:var(--ink);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font:13px var(--mono)}
+.row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.hidden{display:none!important}
+.seal{border-radius:16px;padding:22px;border:1px dashed var(--line);min-height:220px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.seal .big{font-size:26px;font-weight:700}.seal.ok{border:1px solid var(--ok);background:rgba(92,242,200,.07)}.seal.ok .big{color:var(--ok)}
+.seal.bad{border:1px solid var(--bad);background:rgba(255,122,147,.07)}.seal.bad .big{color:var(--bad)}
+.kv{font:12px var(--mono);color:var(--mute);word-break:break-all}.kv b{color:var(--text);font-weight:400}
+.ledger{display:flex;flex-direction:column;gap:0}
+.blk{position:relative;padding:12px 14px 12px 22px;border-left:2px solid var(--line);margin-left:8px;font:12px var(--mono);color:var(--mute);word-break:break-all}
+.blk::before{content:"";position:absolute;left:-7px;top:16px;width:12px;height:12px;border-radius:3px;background:var(--violet);border:2px solid var(--ink)}
+.blk.Revoked::before{background:var(--bad)}.blk.Issued::before{background:var(--ok)}
+.blk strong{display:block;color:var(--text);font:600 14px var(--sans)}
+#toast{position:fixed;right:18px;bottom:18px;max-width:min(420px,92vw);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:13px;z-index:9}
+#toast.err{border-color:var(--bad)}#toast.good{border-color:var(--ok)}#toast code{font:12px var(--mono);word-break:break-all}
+@media(prefers-reduced-motion:no-preference){.seal{transition:border-color .3s,background .3s}}
+</style>
+<script src="vendor/ethers.umd.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><i>⛓</i>CertChain</div>
+  <div class="chips">
+    <span class="chip" id="netChip">jaringan: -</span>
+    <span class="chip" id="roleChip">peran: pengunjung</span>
+    <button id="btnConnect">Hubungkan wallet</button>
+  </div>
+</header>
+<main>
+  <h1>Sertifikat yang bisa dicek siapa saja, tanpa membuka data pribadi.</h1>
+  <p class="sub">Yang tersimpan on-chain hanya hash dokumen, alamat penerbit, waktu, dan status. PDF, nama, dan NIM tetap off-chain.</p>
+    <p class="chip" style="display:inline-block">kontrak: <b id="addr">-</b></p>
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-t="verify" aria-selected="true">Verifikasi</button>
+    <button role="tab" data-t="issue">Terbitkan</button>
+    <button role="tab" data-t="revoke">Cabut</button>
+    <button role="tab" data-t="admin">Admin</button>
+    <button role="tab" data-t="ledger">Riwayat</button>
+  </nav>
+
+  <section data-p="verify" class="grid">
+    <div class="card"><h2>Cek keaslian sertifikat</h2><p class="h">Tanpa wallet dan tanpa biaya gas (panggilan baca).</p>
+      <label for="vId">ID sertifikat</label><input id="vId" placeholder="CERT-2026-001">
+      <label for="vFile">File PDF (opsional, untuk mencocokkan hash)</label><input id="vFile" type="file">
+      <div class="row"><button id="btnVerify">Verifikasi</button></div></div>
+    <div class="seal" id="seal"><div class="big">Belum ada hasil</div><div class="kv">Masukkan ID sertifikat lalu tekan Verifikasi.</div></div>
+  </section>
+
+  <section data-p="issue" class="card hidden"><h2>Terbitkan sertifikat</h2><p class="h">Hanya issuer terdaftar. Hash dihitung di browser, file tidak diunggah.</p>
+    <label for="iId">ID sertifikat</label><input id="iId" placeholder="CERT-2026-001">
+    <label for="iFile">File PDF sertifikat</label><input id="iFile" type="file">
+    <label for="iOwner">Alamat wallet pemegang</label><input id="iOwner" placeholder="0x...">
+    <div class="row"><button id="btnIssue">Terbitkan sertifikat</button></div></section>
+
+  <section data-p="revoke" class="card hidden"><h2>Cabut sertifikat</h2><p class="h">Admin, atau issuer yang menerbitkannya. Alasan rinci disimpan off-chain, on-chain hanya hash.</p>
+    <label for="rId">ID sertifikat</label><input id="rId" placeholder="CERT-2026-001">
+    <label for="rReason">Alasan</label><textarea id="rReason" rows="2" placeholder="Salah input nama"></textarea>
+    <div class="row"><button class="danger" id="btnRevoke">Cabut sertifikat</button></div></section>
+
+  <section data-p="admin" class="card hidden"><h2>Administrasi</h2><p class="h">Hanya admin kontrak.</p>
+    <label for="aAddr">Alamat issuer</label><input id="aAddr" placeholder="0x...">
+    <div class="row"><button id="btnAdd">Tambah issuer</button><button class="ghost" id="btnRem">Hapus issuer</button>
+      <button class="ghost" id="btnPause">Jeda kontrak</button><button class="ghost" id="btnUnpause">Lanjutkan kontrak</button></div>
+    <p class="kv" id="aState"></p></section>
+
+  <section data-p="ledger" class="card hidden"><h2>Riwayat event on-chain</h2><p class="h">Dibaca langsung dari log kontrak.</p>
+    <div class="row" style="margin:0 0 10px"><button class="ghost" id="btnReload">Muat ulang</button></div>
+    <div class="ledger" id="ledger"></div></section>
+</main>
+<div id="toast" class="hidden" role="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const short = (s) => (s.length > 20 ? s.slice(0, 8) + "…" + s.slice(-6) : s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let cfg, abi, readC, writeC, me = null;
+
+function toast(html, kind) { const t = $("toast"); t.className = kind || ""; t.innerHTML = html; clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hidden"), 9000); }
+const errMsg = (e) => e.reason || e.revert?.args?.[0] || e.info?.error?.message || e.shortMessage || e.message;
+
+async function hashInput(fileEl, textEl) {
+  const f = fileEl.files[0];
+  return f ? ethers.keccak256(new Uint8Array(await f.arrayBuffer())) : ethers.id(textEl.value.trim());
+}
+
+async function init() {
+  try {
+    [cfg, abi] = await Promise.all([fetch("config.json").then((r) => r.json()), fetch("abi.json").then((r) => r.json())]);
+  } catch { return toast("config.json belum ada. Jalankan <code>npm run deploy</code> (lokal) atau atur variabel di Vercel.", "err"); }
+  $("addr").textContent = short(cfg.address);
+  $("netChip").innerHTML = "jaringan: <b>" + esc(cfg.chainName) + "</b>";
+  readC = new ethers.Contract(cfg.address, abi, new ethers.JsonRpcProvider(cfg.rpc, cfg.chainId, { staticNetwork: true }));
+  try { await refreshAdmin(); await loadLedger(); } catch (e) { toast("Tidak bisa membaca kontrak dari jaringan. Periksa node/RPC.", "err"); }
+}
+
+async function connect() {
+  if (!window.ethereum) return toast("MetaMask tidak ditemukan. Pasang MetaMask, atau pakai tab Verifikasi tanpa wallet.", "err");
+  try {
+    const hexId = "0x" + cfg.chainId.toString(16);
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hexId }] }).catch(async (e) => {
+      if (e.code !== 4902 && !String(e.message).includes("Unrecognized")) throw e;
+      await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{ chainId: hexId, chainName: cfg.chainName, rpcUrls: [cfg.rpc], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 } }] });
+    });
+    const bp = new ethers.BrowserProvider(window.ethereum);
+    await bp.send("eth_requestAccounts", []);
+    const signer = await bp.getSigner(); me = await signer.getAddress();
+    writeC = new ethers.Contract(cfg.address, abi, signer);
+    $("btnConnect").textContent = short(me);
+    const adm = (await readC.admin()).toLowerCase() === me.toLowerCase(), iss = await readC.isIssuer(me);
+    $("roleChip").innerHTML = "peran: <b>" + (adm ? "admin" : iss ? "issuer" : "pengguna") + "</b>";
+  } catch (e) { toast(esc(errMsg(e)), "err"); }
+}
+
+async function send(label, fn) {
+  if (!writeC) return toast("Hubungkan wallet dulu.", "err");
+  try {
+    toast(label + "… konfirmasi di wallet.");
+    const tx = await fn(writeC);
+    toast("Menunggu blok… <code>" + esc(tx.hash) + "</code>");
+    await tx.wait();
+    toast(label + " berhasil.<br><code>" + esc(tx.hash) + "</code>", "good");
+    await refreshAdmin(); await loadLedger();
+  } catch (e) { toast("Ditolak: <b>" + esc(errMsg(e)) + "</b>", "err"); }
+}
+
+async function verify() {
+  const raw = $("vId").value.trim(); if (!raw) return toast("Isi ID sertifikat.", "err");
+  const certId = ethers.id(raw), seal = $("seal");
+  try {
+    const [valid, status] = await readC.verifyCertificate(certId);
+    if (status === 0n) { seal.className = "seal bad"; seal.innerHTML = '<div class="big">Tidak terdaftar</div><div class="kv">Tidak ada sertifikat dengan ID ini.</div>'; return; }
+    const c = await readC.getCertificate(certId);
+    let doc = "";
+    if ($("vFile").files[0]) { const h = await hashInput($("vFile"), $("vId")); doc = h === c.docHash ? "Dokumen cocok dengan hash on-chain." : "Dokumen TIDAK cocok dengan hash on-chain."; }
+    const when = (t) => new Date(Number(t) * 1000).toLocaleString("id-ID");
+    seal.className = "seal " + (valid ? "ok" : "bad");
+    seal.innerHTML = '<div class="big">' + (valid ? "Sertifikat sah" : "Sertifikat dicabut") + "</div>" +
+      '<div class="kv">penerbit <b>' + esc(c.issuer) + "</b></div>" +
+      '<div class="kv">pemegang <b>' + esc(c.owner) + "</b></div>" +
+      '<div class="kv">diterbitkan <b>' + when(c.issuedAt) + "</b></div>" +
+      (c.status === 2n ? '<div class="kv">dicabut <b>' + when(c.revokedAt) + "</b></div>" : "") +
+      '<div class="kv">hash dokumen <b>' + esc(c.docHash) + "</b></div>" + (doc ? '<div class="kv"><b>' + doc + "</b></div>" : "");
+  } catch (e) { toast(esc(errMsg(e)), "err"); }
+}
+
+async function refreshAdmin() {
+  const [p, n] = await Promise.all([readC.paused(), readC.totalIssued()]);
+  $("aState").textContent = (p ? "Kontrak sedang dijeda." : "Kontrak aktif.") + " Total diterbitkan: " + n;
+}
+
+// RPC publik membatasi rentang getLogs, jadi baca per potongan blok dari DEPLOY_BLOCK.
+async function loadLedger() {
+  const box = $("ledger"); box.textContent = "Memuat…";
+  try {
+    const latest = await readC.runner.provider.getBlockNumber();
+    const start = Math.max(cfg.deployBlock || 0, latest - 200000), chunk = 5000, evs = [];
+    for (let to = latest, n = 0; to >= start && evs.length < 40 && n < 40; to -= chunk, n++)
+      evs.push(...(await readC.queryFilter("*", Math.max(start, to - chunk + 1), to)).reverse());
+    box.textContent = "";
+    if (!evs.length) { box.textContent = "Belum ada event."; return; }
+    for (const e of evs.slice(0, 40)) {
+      const d = document.createElement("div");
+      d.className = "blk " + (e.fragment.name.includes("Revoked") ? "Revoked" : e.fragment.name.includes("Issued") ? "Issued" : "");
+      const s = document.createElement("strong"); s.textContent = e.fragment.name;
+      d.append(s, "blok " + e.blockNumber + " · tx " + short(e.transactionHash) + " · " + Array.from(e.args).slice(0, 2).map((x) => short(String(x))).join(" · "));
+      box.append(d);
+    }
+  } catch (e) { box.textContent = "Gagal memuat riwayat."; }
+}
+
+$("btnConnect").onclick = connect;
+$("btnVerify").onclick = verify;
+$("btnIssue").onclick = async () => send("Menerbitkan sertifikat", async (c) => c.issueCertificate(ethers.id($("iId").value.trim()), await hashInput($("iFile"), $("iId")), $("iOwner").value.trim()));
+$("btnRevoke").onclick = () => send("Mencabut sertifikat", (c) => c.revokeCertificate(ethers.id($("rId").value.trim()), ethers.id($("rReason").value.trim())));
+$("btnAdd").onclick = () => send("Menambah issuer", (c) => c.addIssuer($("aAddr").value.trim()));
+$("btnRem").onclick = () => send("Menghapus issuer", (c) => c.removeIssuer($("aAddr").value.trim()));
+$("btnPause").onclick = () => send("Menjeda kontrak", (c) => c.pause());
+$("btnUnpause").onclick = () => send("Melanjutkan kontrak", (c) => c.unpause());
+$("btnReload").onclick = loadLedger;
+$("tabs").onclick = (e) => { const t = e.target.dataset.t; if (!t) return;
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.t === t));
+  document.querySelectorAll("[data-p]").forEach((s) => s.classList.toggle("hidden", s.dataset.p !== t)); };
+window.ethereum?.on?.("accountsChanged", () => location.reload());
+window.ethereum?.on?.("chainChanged", () => location.reload());
+init();
+</script>
+</body>
+</html>

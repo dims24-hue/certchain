@@ -1,0 +1,13 @@
+node_modules
+cache
+artifacts
+.env
+.env.*
+!.env.example
+.vercel
+*.log
+public/config.json
+public/abi.json
+
+.vercel
+.env*
