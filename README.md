@@ -3,7 +3,7 @@
 Tugas 7 IF219 Teknologi Blockchain (ITTS). Smart contract Solidity + web dApp dengan **MetaMask**.
 Tidak ada server yang memegang kunci: kunci privat tetap di wallet pemiliknya, dan kontrak sendiri yang menolak aksi tidak sah.
 
-**Anggota kelompok:** DIMAS SETYA AJI
+**Anggota kelompok:** DIMAS SETYA AJI DAN
                       YUSUF ASHARI
 
 ## Cara kerja
